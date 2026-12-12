@@ -1,0 +1,6 @@
+Name,Design Temp,Design Temp (5 degrees),30 year cold Temp,Percentage,Census Economic Regions,Note
+Toronto area,-18,-20,-34,0.66,"Toronto, Hamilton-Niagara, Kitchener-Waterloo-Barrie, Muskoka-Kawarthas, Stratford-Bruce Peninsula",Extreme cold is a value for Kitchener/Waterloo; this region is huge and varied and I think the design temp represents mildest parts
+Windsor area,-19,-20,-29,0.11,"Windsor-Sarnia, London",
+Ottawa area,-24,-25,-33,0.15,"Ottawa, Kingston-Pembroke",
+Thunder Bay,-31,-30,-43,0.02,Northwest,
+North Bay plus Kapuskasing,-30,-30,-43,0.05,Northeast,
