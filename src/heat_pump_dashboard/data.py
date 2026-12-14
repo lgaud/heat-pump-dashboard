@@ -4,9 +4,22 @@ import os
 import numpy as np
 import pandas as pd
 
+
 # Constants
 kW_to_gW = 1_000_000
-FURNACE_FAN = 0.67  # Fan electricity usage
+FURNACE_FAN = 0.67  # Fan electricity usage 
+
+
+FURNACE_INDEX = 0
+ELECTRIC_INDEX = 1
+CCASHP_INDEX = 2
+GSHP_INDEX = 3
+heating_types = ["Furnace", "Resistance Electric", "ccASHP", "GSHP"]
+# Figures for 2023 from Figure 4 https://www.cer-rec.gc.ca/en/data-analysis/energy-markets/market-snapshots/2026/market-snapshot-canadas-heat-pump-market-has-grown-nearly-sixfold-since-2000.html
+# Furnace is Nat Gas + Oil + Wood + Other: 4,242,306 - concern here is electrical usage which for these is mostly running a fan etc; Natural Gas is by far the most dominant
+# I cannot find figures separating Ground Source from Air Source. Assuming GSHP is heat pumps in Ontario pre-2020, approx 50k.
+heating_types_defaults = [4242, 1438, 163, 50]
+
 
 # Heat Pump Performance Data
 
@@ -44,7 +57,7 @@ def interpolate_actual_temp(df):
     return result
 
 
-def load_heat_pump_data(filename):
+def load_ashp_data(filename):
     df = pd.read_csv(filename)
     result = interpolate_actual_temp(df)
     result["Combined kWh"] = (
@@ -60,23 +73,73 @@ def load_heat_pump_data(filename):
 def load_gshp_data(filename):
     df = pd.read_csv(filename)
     result = interpolate_actual_temp(df)
+    result["Resistance (kW)"] = result["Backup Capacity (BTU)"] / 3412
     result["Combined kWh"] = result["Heat Pump (kW)"] + result["Resistance (kW)"]
     return result
 
 
 def load_electric_resistance_data(filename):
-    return pd.read_csv(filename)
+    df = pd.read_csv(filename)
+
+    min_temp = int(np.ceil(df["Temperature"].min()))
+    max_temp = int(np.floor(df["Temperature"].max()))
+    actual_temps = np.arange(min_temp, max_temp + 1, 1)
+
+    # Index by Temperature so interpolation is done vs. Temperature
+    df = df.set_index("Temperature").sort_index()
+
+    full_index = df.index.union(actual_temps)
+    interpolated = (
+        df.reindex(full_index)
+          .interpolate(method="index")   # linear interpolation vs. Temperature
+          .reindex(actual_temps)
+    )
+
+    interpolated.index.name = "Actual Temp" # Consistent with others
+    return interpolated.reset_index()
 
 
-def lookup_usage_by_temperature(design_temp, actual_temp, heat_pump_data):
-    # Pessimistic Ceiling: Electric backup running 100% when below -30 regardless of design temp
-    if actual_temp < -30:
-        return heat_pump_data.query("`Design Temp` == @design_temp")[
+def ashp_electric_usage_by_temperature(design_temp, actual_temp, ashp_data):
+    # Pessimistic Ceiling: Electric backup running 100% at local size (10 or 15 kW) when below minimum in data
+    min_temp = min(ashp_data["Actual Temp"])
+
+    if actual_temp < min_temp:
+        return ashp_data.query("`Design Temp` == @design_temp")[
             "Resistance Size (kW)"
         ].iloc[0]
-    return heat_pump_data.query(
+    return ashp_data.query(
         "`Design Temp` == @design_temp & `Actual Temp` == @actual_temp"
     )["Combined kWh"].iloc[0]
+
+def gshp_electric_usage_by_temperature(design_temp, actual_temp, gshp_data):
+    # Ceiling: Electric backup running 5kWh when below minimium in data
+    min_temp = min(gshp_data["Actual Temp"])
+    
+    if actual_temp < min_temp:
+        return 5
+    return gshp_data.query(
+        "`Design Temp` == @design_temp & `Actual Temp` == @actual_temp"
+    )["Combined kWh"].iloc[0]
+
+def resistance_electric_usage_by_temperature(actual_temp, resistance_data):
+    min_temp = min(resistance_data["Actual Temp"])
+    if actual_temp < min_temp:
+        return resistance_data[resistance_data["Actual Temp"] == min_temp].iloc[0]
+    return resistance_data.query("`Actual Temp` == @actual_temp")["Electric Heat (kWh)"].iloc[0]
+
+
+
+def electric_usage_by_temperature_average_home_in_region(design_temp, actual_temp, ashp_data, gshp_data, resistance_data, heating_proportion):
+    # Usage of a single home in the region
+    ashp_usage = ashp_electric_usage_by_temperature(design_temp, actual_temp, ashp_data)
+    gshp_usage = gshp_electric_usage_by_temperature(design_temp, actual_temp, gshp_data)
+    resistance_usage = resistance_electric_usage_by_temperature(actual_temp, resistance_data) * 0.9 # Coincidence factor
+
+    # Average home in region based on proportion of heating systems
+    combined_usage =  heating_proportion[FURNACE_INDEX] * FURNACE_FAN + heating_proportion[CCASHP_INDEX] * ashp_usage + heating_proportion[GSHP_INDEX] + gshp_usage +  heating_proportion[ELECTRIC_INDEX] * resistance_usage
+    
+    return combined_usage
+
 
 
 # Regional Assumptions Data
@@ -85,13 +148,38 @@ def load_regions_data(filename):
     return regions
 
 
+def compute_combined_scenario_relative_to_design_temp(
+    temp_relative_to_design_temp, regions_data, ashp_data, gshp_data, resistance_data, heating_mix
+):
+    total_systems = sum(heating_mix) * 1000
+    heating_proportion = [x/total_systems for x in heating_mix]
+    average_home = regions_data["Design Temp (5 degrees)"].apply(
+        lambda x: electric_usage_by_temperature_average_home_in_region(
+            x, x + temp_relative_to_design_temp,  ashp_data, gshp_data, resistance_data, heating_proportion
+        )
+    )
+    total = (
+        total_systems
+        * regions_data["Percentage"]
+        * average_home
+        / kW_to_gW
+    )
+    return pd.DataFrame(
+        {
+            "Name": regions_data["Name"],
+            "Average Home (kW)": average_home,
+            "Total Heating Usage (GW)": total,
+        }
+    )
+    
+
 def compute_scenario_relative_to_design_temp(
-    temp_relative_to_design_temp, regions_data, heat_pump_data
+    temp_relative_to_design_temp, regions_data, ashp_data
 ):
     total_single_detached_households = 3751515
     average_home = regions_data["Design Temp (5 degrees)"].apply(
-        lambda x: lookup_usage_by_temperature(
-            x, x + temp_relative_to_design_temp, heat_pump_data
+        lambda x: ashp_electric_usage_by_temperature(
+            x, x + temp_relative_to_design_temp, ashp_data
         )
     )
     total = (
@@ -104,7 +192,7 @@ def compute_scenario_relative_to_design_temp(
         {
             "Name": regions_data["Name"],
             "Average Home (kW)": average_home,
-            "Total Usage (GW)": total,
+            "Total Heating Usage (GW)": total,
         }
     )
 
@@ -132,11 +220,12 @@ def load_weather_data(directory_name):
     return pd.concat(dfs)
 
 
-def load_dashboard_data(heat_pump_file, regions_file):
-    heat_pump = load_heat_pump_data(heat_pump_file)
+def load_dashboard_data(ashp_file, regions_file, electric_file, gshp_file):
+    ashp = load_ashp_data(ashp_file)
     regions = load_regions_data(regions_file)
-
-    return heat_pump, regions
+    electric = load_electric_resistance_data(electric_file)
+    gshp = load_gshp_data(gshp_file)
+    return ashp, regions, electric, gshp
 
 
 def load_hourly_demand_data(filename):
@@ -155,7 +244,3 @@ def load_hourly_demand_data(filename):
     )
     return hourly_demand
 
-
-def heat_model(region_data, weather_data, heat_pump, gshp, resistance, heating_types):
-    # Link the regions to weather to heating type distribution
-    pass

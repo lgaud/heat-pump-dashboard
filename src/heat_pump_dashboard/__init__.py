@@ -7,10 +7,12 @@ from dash import Dash, Input, Output, callback, ctx, dash, dcc, html, no_update
 
 from .components import card, kpi
 from .data import (
-    compute_scenario_relative_to_design_temp,
+    compute_combined_scenario_relative_to_design_temp,
     load_dashboard_data,
     load_hourly_demand_data,
     load_weather_data,
+    heating_types,
+    heating_types_defaults
 )
 
 # Global setup
@@ -20,7 +22,7 @@ def setup():
     dmc.add_figure_templates(default="mantine_light")
     app = Dash(
         __name__,
-        title="Ontario Heat Pump Demand",
+        title="Ontario Residential Heating Electricity Demand",
     )
 
     data_folder = "data/"
@@ -47,30 +49,27 @@ def setup():
     january_2026_weather = load_weather_data(data_folder + "weather")
 
     # Heat Pump Data + Figure
-    heat_pump, regions = load_dashboard_data(
+    heat_pump, regions, electric, gshp = load_dashboard_data(
         data_folder + "heating_systems/HeatPumpEnergyUsage.csv",
-        data_folder + "/heating_systems/Regions.csv",
+        data_folder + "heating_systems/Regions.csv",
+        data_folder + "heating_systems/ElectricResistanceData.csv",
+        data_folder + "heating_systems/GroundSourceHeatPumpData.csv"
     )
 
     heat_pump_fig = px.line(
         heat_pump, y="Combined kWh", x="Actual Temp", color="Design Temp"
     )
 
-    heating_types = ["Furnace", "Resistance Electric", "ccASHP", "GSHP"]
-    # Figures for 2023 from Figure 4 https://www.cer-rec.gc.ca/en/data-analysis/energy-markets/market-snapshots/2026/market-snapshot-canadas-heat-pump-market-has-grown-nearly-sixfold-since-2000.html
-    # Furnace is Nat Gas + Oil + Wood + Other: 4,242,306 - concern here is electrical usage which for these is mostly running a fan etc; Natural Gas is by far the most dominant
-    # I cannot find figures separating Ground Source from Air Source. Assuming GSHP is heat pumps in Ontario pre-2020, approx 50k.
-    heating_types_defaults = [4242, 1438, 163, 50]
+
     num_heating_types = len(heating_types)
 
     heating_inputs = [
         html.Div(
             [
-                html.Label(label, style={"width": "30px", "display": "inline-block"}),
+                html.Label(f"{label} (Default: {heating_types_defaults[i]})", style={"display": "inline-block"}),
                 dmc.NumberInput(
                     id={"type": "heating-types", "index": i},
                     min=0,
-                    max=100,
                     step=1,
                     value=heating_types_defaults[i],
                 ),
@@ -99,7 +98,7 @@ def setup():
                     {"value": -10, "label": -10},
                 ],
             ),
-            dmc.Text("Heating System in use on a cold day"),
+            dmc.Text("Heating System Type (Thousands)", style={"margin-top": "10px"}),
             *heating_inputs,
         ],
         gap=22,
@@ -110,7 +109,7 @@ def setup():
         [
             dmc.TabsList(
                 [
-                    dmc.TabsTab("100% Heat Pump", value="hp"),
+                    dmc.TabsTab("Relative to Design Temperature", value="hp"),
                     dmc.TabsTab("Historic Demand", value="history"),
                 ]
             ),
@@ -119,7 +118,7 @@ def setup():
                     dmc.Stack(
                         [
                             html.H1(
-                                children="Ontario Heat Pump Demand",
+                                children="Residential Heating Electricity Demand Relative to Design Temperature",
                                 style={"textAlign": "center"},
                             ),
                             html.Div(id="kpis", className="kpi-row"),
@@ -188,21 +187,16 @@ def setup():
             for i in range(num_heating_types)
         ],
     )
-    def update_graphs(relative_temperature, *heating_type_proportions):
-        total_heating_types = sum(heating_type_proportions)
-        heating_proportions = [
-            x / total_heating_types for x in heating_type_proportions
-        ]
-
-        scenario = compute_scenario_relative_to_design_temp(
-            relative_temperature, regions, heat_pump
+    def update_graphs(relative_temperature, *heating_mix):
+        scenario = compute_combined_scenario_relative_to_design_temp(
+            relative_temperature, regions, heat_pump, gshp, electric, heating_mix
         )
-        usage = px.bar(scenario, y="Total Usage (GW)", x="Name", orientation="v")
+        usage = px.bar(scenario, y="Total Heating Usage (GW)", x="Name", orientation="v")
         kpis = [
             kpi(
-                "Total Usage",
-                np.ceil(scenario["Total Usage (GW)"].sum()),
-                "Total Usage (GW)",
+                "Total Heating Usage",
+                np.ceil(scenario["Total Heating Usage (GW)"].sum()),
+                "Total Heating Usage (GW)",
                 "tabler:chart-arrows-vertical",
             ),
         ]

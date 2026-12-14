@@ -1,4 +1,4 @@
-Design Temp,Actual temp,Heat Pump (kW),Resistance (kW)
+Design Temp,Actual Temp,Heat Pump (kW),Backup Capacity (BTU)
 -20,-10,1.665306122,0
 -20,-13.5,1.842767296,0
 -20,-15,2.010869565,0
