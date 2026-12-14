@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "Lisa Gaudette", email = "lisa.gaudette@gmail.com" }
 ]
-requires-python = ">=3.14"
+requires-python = ">=3.13"
 dependencies = [
     "dash>=4.5.1",
     "dash-iconify>=0.1.2",
@@ -15,9 +15,11 @@ dependencies = [
     "plotly[express]>=7.2.0",
 ]
 
-[project.scripts]
-heat-pump-dashboard = "heat_pump_dashboard:main"
+[tool.uv]
+package = false
 
-[build-system]
-requires = ["uv_build>=0.13.5,<0.14.0"]
-build-backend = "uv_build"
+[dependency-groups]
+dev = [
+    "dash[cloud]>=4.5.1",
+]
+

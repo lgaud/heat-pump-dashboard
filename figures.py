@@ -1,12 +1,11 @@
 import dash_mantine_components as dmc
 import numpy as np
-import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from dash import Dash, Input, Output, callback, ctx, dash, dcc, html, no_update
+from dash import Input, Output, callback, dcc, html
 
-from .components import card, kpi
-from .data import (
+from components import card, kpi
+from data import (
     compute_combined_scenario_relative_to_design_temp,
     load_dashboard_data,
     load_hourly_demand_data,
@@ -15,16 +14,36 @@ from .data import (
     heating_types_defaults
 )
 
-# Global setup
+num_heating_types = len(heating_types)
 
-def setup():
-    dash._dash_renderer._set_react_version("19.2.4")
-    dmc.add_figure_templates(default="mantine_light")
-    app = Dash(
-        __name__,
-        title="Ontario Residential Heating Electricity Demand",
+
+
+
+def power_weather_figure(demand, weather):
+    fig = px.line(weather, x="Date/Time (LST)", y="Temp (°C)", color="Station Name")
+    fig.add_trace(
+        go.Scatter(
+            x=demand["Date"],
+            y=demand["Ontario Demand"],
+            name="Demand",
+            yaxis="y2",
+            fill="tonexty",
+            line={"color": "#AAAADD"},
+            fillcolor="#CCCCEEBB",
+        )
     )
 
+    fig.update_layout(
+        xaxis=dict(title="Date/Time (LST)"),
+        yaxis=dict(title="Temp (°C)", range=[-35, 15]),
+        yaxis2=dict(
+            title="Ontario Demand", overlaying="y", side="right", range=[0, 25000]
+        ),
+    )
+
+    return fig
+
+def make_layout():
     data_folder = "data/"
 
     # Demand Data + Figure
@@ -61,7 +80,6 @@ def setup():
     )
 
 
-    num_heating_types = len(heating_types)
 
     heating_inputs = [
         html.Div(
@@ -168,15 +186,6 @@ def setup():
         value="hp",
     )
 
-    # Requires Dash 2.17.0 or later
-    app.layout = dmc.MantineProvider(
-        dmc.AppShell(
-            [dmc.AppShellNavbar(sidebar, className="sidebar"), dmc.AppShellMain(main)],
-            navbar={"width": 300, "breakpoint": "sm", "collapsed": {"mobile": True}},
-            id="shell",
-            padding=0,
-        )
-    )
 
     @callback(
         Output("usage-graph", "figure"),
@@ -201,35 +210,12 @@ def setup():
             ),
         ]
         return usage, kpis
-
-    return app
-
-
-def main() -> None:
-    app = setup()
-    app.run(debug=True)
-
-
-def power_weather_figure(demand, weather):
-    fig = px.line(weather, x="Date/Time (LST)", y="Temp (°C)", color="Station Name")
-    fig.add_trace(
-        go.Scatter(
-            x=demand["Date"],
-            y=demand["Ontario Demand"],
-            name="Demand",
-            yaxis="y2",
-            fill="tonexty",
-            line={"color": "#AAAADD"},
-            fillcolor="#CCCCEEBB",
+    
+    return dmc.MantineProvider(
+        dmc.AppShell(
+            [dmc.AppShellNavbar(sidebar, className="sidebar"), dmc.AppShellMain(main)],
+            navbar={"width": 300, "breakpoint": "sm", "collapsed": {"mobile": True}},
+            id="shell",
+            padding=0,
         )
     )
-
-    fig.update_layout(
-        xaxis=dict(title="Date/Time (LST)"),
-        yaxis=dict(title="Temp (°C)", range=[-35, 15]),
-        yaxis2=dict(
-            title="Ontario Demand", overlaying="y", side="right", range=[0, 25000]
-        ),
-    )
-
-    return fig

@@ -1,4 +1,7 @@
 # Heat Pump Energy Usage Scenarios in Ontario, Canada
+
+## [☁ View On Plotly Cloud](https://css-ontario-heating.plotly.app//)
+
 Created as a course project for [Climate Solutions and Strategies](https://skillup.earth/curriculum)
 
 ## Description
@@ -13,8 +16,6 @@ This models overall electrical usage relative to the local design temperature fo
 This project uses Python and was set up using uv
 
 ### Dashboard
-`uv run heat-pump-dashboard`
+`uv run python app.py`
 
-### Exploratory Notebooks
-`uv run --with jupyter jupyter lab`
 
