@@ -14,7 +14,7 @@ FURNACE_INDEX = 0
 ELECTRIC_INDEX = 1
 CCASHP_INDEX = 2
 GSHP_INDEX = 3
-heating_types = ["Furnace", "Resistance Electric", "ccASHP", "GSHP"]
+heating_types = ["Furnace", "Electric", "ccASHP", "GSHP"]
 # Figures for 2023 from Figure 4 https://www.cer-rec.gc.ca/en/data-analysis/energy-markets/market-snapshots/2026/market-snapshot-canadas-heat-pump-market-has-grown-nearly-sixfold-since-2000.html
 # Furnace is Nat Gas + Oil + Wood + Other: 4,242,306 - concern here is electrical usage which for these is mostly running a fan etc; Natural Gas is by far the most dominant
 # I cannot find figures separating Ground Source from Air Source. Assuming GSHP is heat pumps in Ontario pre-2020, approx 50k.
