@@ -11,13 +11,10 @@ from data import (
     load_hourly_demand_data,
     load_weather_data,
     heating_types,
-    heating_types_defaults
+    heating_types_defaults,
 )
 
 num_heating_types = len(heating_types)
-
-
-
 
 
 def power_weather_figure(demand, weather):
@@ -43,6 +40,7 @@ def power_weather_figure(demand, weather):
     )
 
     return fig
+
 
 def make_layout():
     data_folder = "data/"
@@ -73,94 +71,86 @@ def make_layout():
         data_folder + "heating_systems/HeatPumpEnergyUsage.csv",
         data_folder + "heating_systems/Regions.csv",
         data_folder + "heating_systems/ElectricResistanceData.csv",
-        data_folder + "heating_systems/GroundSourceHeatPumpData.csv"
+        data_folder + "heating_systems/GroundSourceHeatPumpData.csv",
     )
 
     heat_pump_fig = px.line(
         heat_pump, y="Combined kWh", x="Actual Temp", color="Design Temp"
     )
 
-
-    total_households_default =  3_751_515  # 2021 Census - single detached, attached, and row housing households
+    total_households_default = (
+        3_751_515  # 2021 Census - single detached, attached, and row housing households
+    )
 
     total_heating_types = sum(heating_types_defaults)
     heating_types_cumulative = [0, 73, 96, 99, 100]
 
     scenario_controls = dmc.Group(
         [
-            dmc.Stack([
-            dmc.Text("Temperature Relative to Local Design Temperature"),
-            dmc.Slider(
-                id="temp-slider",
-                min=-10,
-                max=5,
-                step=1,
-                value=0,
-                marks=[
-                    {"value": 5, "label": 5},
-                    {"value": 0, "label": 0},
-                    {"value": -5, "label": -5},
-                    {"value": -10, "label": -10},
-                ],
-            )]),
-            html.Div(
-            [
-                html.Label(f"Total Households (Default: {total_households_default})", style={"display": "inline-block"}),
-                dmc.NumberInput(
-                    id="total_households",
-                    min=0,
-                    step=1,
-                    value=total_households_default,
-                ),
-            ],
-            style={"marginBottom": "6px"},
-        ),
-        dmc.Stack([dcc.RangeSlider(
-                    id="heating_mix",
-                    min=0,
-                    max=100,
-                    value=heating_types_cumulative,
-                    allowCross=False,
-                    pushable=1,
-                    updatemode="mouseup",
-                    
-                ),
-                dmc.ProgressRoot(
-                    id="result",
-                    size=30,
-                    radius="md",
-                    mt="xl",
-                ),], p="md", w=800)
-            
-        ], style={"--Dash-Fill-Interactive-Strong": "var(--mantine-primary-color-filled)"}, gap=22, p="xl"
-    )
-
-    main = dmc.Tabs(
-        [
-            dmc.TabsList(
+            dmc.Stack(
                 [
-                    dmc.TabsTab("Relative to Design Temperature", value="hp"),
-                    dmc.TabsTab("Historic Demand", value="history"),
+                    dmc.Text("Temperature Relative to Local Design Temperature"),
+                    dmc.Slider(
+                        id="temp-slider",
+                        min=-10,
+                        max=5,
+                        step=1,
+                        value=0,
+                        marks=[
+                            {"value": 5, "label": 5},
+                            {"value": 0, "label": 0},
+                            {"value": -5, "label": -5},
+                            {"value": -10, "label": -10},
+                        ],
+                    ),
                 ]
             ),
-            dmc.TabsPanel(
+            html.Div(
                 [
-                    dmc.Stack(
-                        [
-                            html.H1(
-                                children="Residential Heating Electricity Demand Relative to Design Temperature",
-                                style={"textAlign": "center"},
-                            ),
-                            html.Div(id="kpis", className="kpi-row"),
-                            card("Usage By Region", dcc.Graph(id="usage-graph")),
-                        ],
-                        gap=10,
-                        className="main",
-                    )
+                    html.Label(
+                        f"Total Households (Default: {total_households_default})",
+                        style={"display": "inline-block"},
+                    ),
+                    dmc.NumberInput(
+                        id="total_households",
+                        min=0,
+                        step=1,
+                        value=total_households_default,
+                    ),
                 ],
-                value="hp",
+                style={"marginBottom": "6px"},
             ),
-            dmc.TabsPanel(
+            dmc.Stack(
+                [
+                    dcc.RangeSlider(
+                        id="heating_mix",
+                        min=0,
+                        max=100,
+                        value=heating_types_cumulative,
+                        allowCross=False,
+                        pushable=True,
+                        updatemode="mouseup",
+                        tooltip="${value}",
+                    ),
+                    dmc.ProgressRoot(
+                        id="result",
+                        size=30,
+                        radius="md",
+                        mt="xl",
+                    ),
+                ],
+                p="md",
+                w=800,
+            ),
+        ],
+        style={"--Dash-Fill-Interactive-Strong": "var(--mantine-primary-color-filled)"},
+        gap=22,
+        p="xl",
+    )
+
+    historic_tab = dmc.AppShell(
+        [
+            dmc.AppShellMain(
                 [
                     dmc.Stack(
                         [
@@ -191,7 +181,48 @@ def make_layout():
                         gap=10,
                         className="main",
                     )
-                ],
+                ]
+            )
+        ],
+        id="shell",
+    )
+
+    relative_tab = dmc.AppShell(
+        [
+            dmc.AppShellMain(
+                [
+                    dmc.Stack(
+                        [
+                            html.H1(
+                                children="Residential Heating Electricity Demand Relative to Design Temperature",
+                                style={"textAlign": "center"},
+                            ),
+                            html.Div(id="kpis", className="kpi-row"),
+                            card("Usage By Region", dcc.Graph(id="usage-graph")),
+                        ],
+                        gap=10,
+                        className="main",
+                    )
+                ]
+            ),
+            dmc.AppShellFooter(scenario_controls),
+        ]
+    )
+
+    tabs = dmc.Tabs(
+        [
+            dmc.TabsList(
+                [
+                    dmc.TabsTab("Relative to Design Temperature", value="hp"),
+                    dmc.TabsTab("Historic Demand", value="history"),
+                ]
+            ),
+            dmc.TabsPanel(
+                [relative_tab],
+                value="hp",
+            ),
+            dmc.TabsPanel(
+                [historic_tab],
                 value="history",
             ),
         ],
@@ -201,10 +232,10 @@ def make_layout():
     colors = ["blue", "orange", "grape", "teal", "red"]
 
     @callback(
-    Output("heating_mix", "value"),
-    Output("result", "children"),
-    Input("heating_mix", "value"),
-)
+        Output("heating_mix", "value"),
+        Output("result", "children"),
+        Input("heating_mix", "value"),
+    )
     def update_heating_mix(cumulative_percentages):
         # Keep the endpoints fixed
         cumulative_percentages = [0, *cumulative_percentages[1:-1], 100]
@@ -219,10 +250,7 @@ def make_layout():
             for i in range(len(heating_types))
         ]
 
-
-
         return cumulative_percentages, sections
-
 
     @callback(
         Output("usage-graph", "figure"),
@@ -234,13 +262,19 @@ def make_layout():
 
         heating_mix = []
         for i in range(len(cumulative_percentages) - 1):
-            heating_mix.append((cumulative_percentages[i + 1] - cumulative_percentages[i])/100 * total_heating_types)
+            heating_mix.append(
+                (cumulative_percentages[i + 1] - cumulative_percentages[i])
+                / 100
+                * total_heating_types
+            )
 
         scenario = compute_combined_scenario_relative_to_design_temp(
             relative_temperature, regions, heat_pump, gshp, electric, heating_mix
         )
 
-        usage = px.bar(scenario, y="Total Heating Usage (GW)", x="Name", orientation="v")
+        usage = px.bar(
+            scenario, y="Total Heating Usage (GW)", x="Name", orientation="v"
+        )
         kpis = [
             kpi(
                 "Total Heating Usage",
@@ -250,10 +284,5 @@ def make_layout():
             ),
         ]
         return usage, kpis
-    
-    return dmc.MantineProvider(
-        dmc.AppShell( 
-            [dmc.AppShellMain(main), dmc.AppShellFooter(scenario_controls)], #dmc.AppShellNavbar(sidebar, className="sidebar")
-            id="shell",
-        )
-    )
+
+    return dmc.MantineProvider(tabs)

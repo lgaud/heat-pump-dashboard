@@ -7,7 +7,7 @@ import pandas as pd
 
 # Constants
 kW_to_gW = 1_000_000
-FURNACE_FAN = 0.67  # Fan electricity usage 
+FURNACE_FAN = 0.67  # Fan electricity usage
 
 
 FURNACE_INDEX = 0
@@ -91,11 +91,11 @@ def load_electric_resistance_data(filename):
     full_index = df.index.union(actual_temps)
     interpolated = (
         df.reindex(full_index)
-          .interpolate(method="index")   # linear interpolation vs. Temperature
-          .reindex(actual_temps)
+        .interpolate(method="index")  # linear interpolation vs. Temperature
+        .reindex(actual_temps)
     )
 
-    interpolated.index.name = "Actual Temp" # Consistent with others
+    interpolated.index.name = "Actual Temp"  # Consistent with others
     return interpolated.reset_index()
 
 
@@ -111,21 +111,25 @@ def ashp_electric_usage_by_temperature(design_temp, actual_temp, ashp_data):
         "`Design Temp` == @design_temp & `Actual Temp` == @actual_temp"
     )["Combined kWh"].iloc[0]
 
+
 def gshp_electric_usage_by_temperature(design_temp, actual_temp, gshp_data):
     # Ceiling: Electric backup running 5kWh when below minimium in data
     min_temp = min(gshp_data["Actual Temp"])
-    
+
     if actual_temp < min_temp:
         return 5
     return gshp_data.query(
         "`Design Temp` == @design_temp & `Actual Temp` == @actual_temp"
     )["Combined kWh"].iloc[0]
 
+
 def resistance_electric_usage_by_temperature(actual_temp, resistance_data):
     min_temp = min(resistance_data["Actual Temp"])
     if actual_temp < min_temp:
         return resistance_data[resistance_data["Actual Temp"] == min_temp].iloc[0]
-    return resistance_data.query("`Actual Temp` == @actual_temp")["Electric Heat (kWh)"].iloc[0]
+    return resistance_data.query("`Actual Temp` == @actual_temp")[
+        "Electric Heat (kWh)"
+    ].iloc[0]
 
 
 # Regional Assumptions Data
@@ -135,26 +139,82 @@ def load_regions_data(filename):
 
 
 def compute_combined_scenario_relative_to_design_temp(
-    temp_relative_to_design_temp, regions_data, ashp_data, gshp_data, resistance_data, heating_mix
+    temp_relative_to_design_temp,
+    regions_data,
+    ashp_data,
+    gshp_data,
+    resistance_data,
+    heating_mix,
 ):
     total_systems = sum(heating_mix) * 1000
-    heating_proportion = [x*1000/total_systems for x in heating_mix]
+    heating_proportion = [x * 1000 / total_systems for x in heating_mix]
 
     # The electricity usage of a single home in the region with the given heating type
-    furnace_usage = regions_data["Design Temp (5 degrees)"].apply(lambda _: FURNACE_FAN) # Keeps index consistent
-    ashp_usage = regions_data["Design Temp (5 degrees)"].apply(lambda design_temp: ashp_electric_usage_by_temperature(design_temp, design_temp + temp_relative_to_design_temp, ashp_data))
-    gshp_usage = regions_data["Design Temp (5 degrees)"].apply(lambda design_temp: gshp_electric_usage_by_temperature(design_temp, design_temp + temp_relative_to_design_temp, gshp_data))
-    resistance_usage = regions_data["Design Temp (5 degrees)"].apply(lambda design_temp: resistance_electric_usage_by_temperature(design_temp + temp_relative_to_design_temp, resistance_data) * 0.9)
+    furnace_usage = regions_data["Design Temp (5 degrees)"].apply(
+        lambda _: FURNACE_FAN
+    )  # Keeps index consistent
+    ashp_usage = regions_data["Design Temp (5 degrees)"].apply(
+        lambda design_temp: ashp_electric_usage_by_temperature(
+            design_temp, design_temp + temp_relative_to_design_temp, ashp_data
+        )
+    )
+    gshp_usage = regions_data["Design Temp (5 degrees)"].apply(
+        lambda design_temp: gshp_electric_usage_by_temperature(
+            design_temp, design_temp + temp_relative_to_design_temp, gshp_data
+        )
+    )
+    resistance_usage = regions_data["Design Temp (5 degrees)"].apply(
+        lambda design_temp: (
+            resistance_electric_usage_by_temperature(
+                design_temp + temp_relative_to_design_temp, resistance_data
+            )
+            * 0.9
+        )
+    )
 
-    usage = pd.DataFrame({"Name": regions_data["Name"], "Percentage": regions_data["Percentage"], "Furnace": furnace_usage, "ASHP": ashp_usage, "GSHP": gshp_usage, "Electric": resistance_usage})
+    usage = pd.DataFrame(
+        {
+            "Name": regions_data["Name"],
+            "Percentage": regions_data["Percentage"],
+            "Furnace": furnace_usage,
+            "ASHP": ashp_usage,
+            "GSHP": gshp_usage,
+            "Electric": resistance_usage,
+        }
+    )
 
-    usage["Total Furnace (GW)"]= (usage["Furnace"] * heating_proportion[FURNACE_INDEX] * total_systems * usage["Percentage"]) / kW_to_gW
-    usage["Total ASHP (GW)"] = (usage["ASHP"] * heating_proportion[CCASHP_INDEX] * total_systems * usage["Percentage"]) / kW_to_gW
-    usage["Total GSHP (GW)"] = (usage["GSHP"] * heating_proportion[GSHP_INDEX] * total_systems * usage["Percentage"]) / kW_to_gW
-    usage["Total Electric (GW)"] = (usage["Electric"] * heating_proportion[ELECTRIC_INDEX] * total_systems * usage["Percentage"]) / kW_to_gW
-    usage["Total Heating Usage (GW)"] = usage["Total Electric (GW)"] +  usage["Total GSHP (GW)"] + usage["Total ASHP (GW)"] + usage["Total Furnace (GW)"]
+    usage["Total Furnace (GW)"] = (
+        usage["Furnace"]
+        * heating_proportion[FURNACE_INDEX]
+        * total_systems
+        * usage["Percentage"]
+    ) / kW_to_gW
+    usage["Total ASHP (GW)"] = (
+        usage["ASHP"]
+        * heating_proportion[CCASHP_INDEX]
+        * total_systems
+        * usage["Percentage"]
+    ) / kW_to_gW
+    usage["Total GSHP (GW)"] = (
+        usage["GSHP"]
+        * heating_proportion[GSHP_INDEX]
+        * total_systems
+        * usage["Percentage"]
+    ) / kW_to_gW
+    usage["Total Electric (GW)"] = (
+        usage["Electric"]
+        * heating_proportion[ELECTRIC_INDEX]
+        * total_systems
+        * usage["Percentage"]
+    ) / kW_to_gW
+    usage["Total Heating Usage (GW)"] = (
+        usage["Total Electric (GW)"]
+        + usage["Total GSHP (GW)"]
+        + usage["Total ASHP (GW)"]
+        + usage["Total Furnace (GW)"]
+    )
     return usage
-    
+
 
 def compute_scenario_relative_to_design_temp(
     temp_relative_to_design_temp, regions_data, ashp_data
@@ -226,4 +286,3 @@ def load_hourly_demand_data(filename):
         ascending=False, method="first"
     )
     return hourly_demand
-
