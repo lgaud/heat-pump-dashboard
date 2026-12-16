@@ -33,7 +33,7 @@ This project uses Python and was set up using uv
 ### Dashboard
 `uv run python app.py`
 
-[1]: https://www.cleanairalliance.org/an-analysis-of-the-potential-for-air-source-heat-pumps-to-reduce-energy-costs-and-greenhouse-gas-pollution/
+[1]: https://www.cleanairalliance.org/an-analysis-of-the-impacts-of-all-electric-heat-pumps-and-peak-mitigation-technologies/
 [2]: https://www.cer-rec.gc.ca/en/data-analysis/energy-markets/market-snapshots/2026/market-snapshot-canadas-heat-pump-market-has-grown-nearly-sixfold-since-2000.html
 [3]: https://www.cer-rec.gc.ca/en/data-analysis/energy-markets/market-snapshots/2018/market-snapshot-steady-growth-heat-pump-technology.html
 [4]: https://climate.weather.gc.ca/historical_data/search_historic_data_e.html
