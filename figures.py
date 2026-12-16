@@ -138,6 +138,7 @@ def make_layout():
                         radius="md",
                         mt="xl",
                     ),
+                    html.Div(id="heating-tooltips")
                 ],
                 p="md",
                 w=800,
@@ -234,23 +235,31 @@ def make_layout():
     @callback(
         Output("heating_mix", "value"),
         Output("result", "children"),
+        Output("heating-tooltips", "children"),
         Input("heating_mix", "value"),
     )
     def update_heating_mix(cumulative_percentages):
         # Keep the endpoints fixed
         cumulative_percentages = [0, *cumulative_percentages[1:-1], 100]
+        percentages = [cumulative_percentages[i + 1] - cumulative_percentages[i] for i in range(len(heating_types))]
+
         sections = [
             dmc.ProgressSection(
                 dmc.ProgressLabel(
-                    f"{heating_types[i]} {cumulative_percentages[i + 1] - cumulative_percentages[i]}%"
+                    f"{heating_types[i]} {percentages[i]}%"
                 ),
-                value=cumulative_percentages[i + 1] - cumulative_percentages[i],
+                id=f"progress-section-{i}",
+                value=percentages[i],
                 color=colors[i],
             )
             for i in range(len(heating_types))
         ]
 
-        return cumulative_percentages, sections
+        tooltips =  [dmc.Tooltip(
+            target=f"#progress-section-{i}",
+            label=f"{heating_types[i]} {percentages[i]}%",
+        ) for i in range(len(heating_types))]
+        return cumulative_percentages, sections, tooltips
 
     @callback(
         Output("usage-graph", "figure"),
