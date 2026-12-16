@@ -291,6 +291,24 @@ def make_layout():
                 "Total Heating Usage (GW)",
                 "tabler:chart-arrows-vertical",
             ),
+            kpi(
+                "2025 Peak",
+                hourly_demand["Ontario Demand"].max() / 1000,
+                "2025 Peak (GW)",
+                "tabler:sun",
+            ),
+            kpi(
+                "2025 Winter Peak",
+                hourly_demand[hourly_demand["Month"].isin([1, 2, 12])]["Ontario Demand"].max() / 1000,
+                "2025 Peak (GW)",
+                "tabler:snowflake",
+            ),
+            kpi(
+                "Percentage used for heat",
+                f"{(scenario["Total Heating Usage (GW)"].sum() / (hourly_demand["Ontario Demand"].max() /1000)) * 100:10.1f}%",
+                "Percentage of 2025 Peak Load Used for heat",
+                "tabler:flame",
+            ),
         ]
         return usage, kpis
 
